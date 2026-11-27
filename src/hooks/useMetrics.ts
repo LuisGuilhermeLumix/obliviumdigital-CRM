@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useFilters } from './useFilters'
-import { startOfDayUTC, endOfDayUTC } from '@/lib/dates'
+import { limitesDoPeriodo } from '@/lib/dates'
 import { fetchAll } from '@/lib/fetchAll'
 import {
   calcAbandonedCarts,
@@ -87,15 +87,14 @@ export function useMetrics() {
       setLoading(true)
       setError(null)
       try {
-        const from = startOfDayUTC(dateFrom)
-        const to = endOfDayUTC(dateTo)
+        const { inicio, fim } = limitesDoPeriodo(dateFrom, dateTo)
 
         const rows = await fetchAll<CRMRow>(() => {
           let q = supabase
             .from(TABLE)
             .select('"Event", utm_source, status, upsell, "($)"')
-            .gte('created_at', from)
-            .lte('created_at', to)
+            .gte('created_at', inicio)
+            .lt('created_at', fim)
           // Array vazio = "Todos": sem filtro de produto
           if (selectedProducts.length > 0) q = q.in('product', selectedProducts)
           return q

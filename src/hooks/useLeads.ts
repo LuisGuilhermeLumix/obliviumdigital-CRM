@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useFilters } from './useFilters'
-import { startOfDayUTC, endOfDayUTC } from '@/lib/dates'
+import { limitesDoPeriodo } from '@/lib/dates'
 import { parseCurrencyValue } from '@/lib/utils'
 
 const TABLE = 'obliviumdigital_nutra_br_CRM'
@@ -41,14 +41,13 @@ export function useLeads(search: string, page: number) {
     async function load() {
       setLoading(true)
       try {
-        const from = startOfDayUTC(dateFrom)
-        const to = endOfDayUTC(dateTo)
+        const { inicio, fim } = limitesDoPeriodo(dateFrom, dateTo)
 
         let q = supabase
           .from(TABLE)
           .select('id, created_at, name, number, email, product, amount, utm_source, upsell, "($)"')
-          .gte('created_at', from)
-          .lte('created_at', to)
+          .gte('created_at', inicio)
+          .lt('created_at', fim)
           .eq('Event', 'order_paid')
           .ilike('utm_source', '%WPP%')
           .order('created_at', { ascending: false })

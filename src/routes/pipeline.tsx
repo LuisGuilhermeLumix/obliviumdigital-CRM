@@ -8,7 +8,7 @@ import { getProductColor } from "@/lib/colors";
 import { EVENT_CONFIG, EVENT_KEYS, EventKey, getEventLabel } from "@/lib/eventLabels";
 import { STATUS_COLORS, STATUS_LABELS, STATUS_ORDER } from "@/lib/statusLabels";
 import { useFilters } from "@/hooks/useFilters";
-import { startOfDayUTC, endOfDayUTC } from "@/lib/dates";
+import { dentroDoPeriodo, limitesDoPeriodo } from "@/lib/dates";
 import { fetchAll } from "@/lib/fetchAll";
 import { formatDataHoraBR } from "@/lib/format";
 
@@ -43,8 +43,7 @@ function PipelinePage() {
 
   useEffect(() => {
     let cancelled = false;
-    const fromIso = startOfDayUTC(dateFrom);
-    const toIso = endOfDayUTC(dateTo);
+    const periodo = limitesDoPeriodo(dateFrom, dateTo);
     const currentEventFilter = eventFilter;
 
     async function load() {
@@ -57,8 +56,8 @@ function PipelinePage() {
             .not("status", "is", null)
             .neq("status", "")
             .neq("Event", "order_paid")
-            .gte("created_at", fromIso)
-            .lte("created_at", toIso)
+            .gte("created_at", periodo.inicio)
+            .lt("created_at", periodo.fim)
             .order("created_at", { ascending: false });
           if (currentEventFilter !== "all") {
             q = q.eq("Event", currentEventFilter);
@@ -94,7 +93,7 @@ function PipelinePage() {
             if (!row.status) return next;
             if (row.Event === "order_paid") return next;
             if (currentEventFilter !== "all" && row.Event !== currentEventFilter) return next;
-            if (row.created_at < fromIso || row.created_at > toIso) return next;
+            if (!dentroDoPeriodo(row.created_at, periodo)) return next;
             const updated: PipelineLead = {
               id: row.id,
               name: row.name ?? null,

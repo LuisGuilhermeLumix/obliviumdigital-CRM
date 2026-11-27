@@ -1,3 +1,5 @@
+import { lerCreatedAt } from "./dates";
+
 export function formatCurrency(value: number): string {
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -52,9 +54,7 @@ const dataHoraUTC = new Intl.DateTimeFormat("pt-BR", {
  */
 export function formatDataHoraBR(iso: string | null | undefined): string {
   if (!iso) return "—";
-  // Sem fuso explícito o JS leria como horário local: trata como UTC também.
-  const temFuso = /[T ]\d{2}:\d{2}.*(Z|[+-]\d{2}(:?\d{2})?)$/i.test(iso);
-  const data = new Date(temFuso ? iso : `${iso.replace(" ", "T")}Z`);
+  const data = lerCreatedAt(iso);
   if (Number.isNaN(data.getTime())) return iso;
   const p: Record<string, string> = {};
   for (const parte of dataHoraUTC.formatToParts(data)) p[parte.type] = parte.value;

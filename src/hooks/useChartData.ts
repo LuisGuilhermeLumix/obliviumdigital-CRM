@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useFilters } from './useFilters'
-import { startOfDayUTC, endOfDayUTC, utcToLocalDateStr, getDaysInRange } from '@/lib/dates'
+import { limitesDoPeriodo, diaDoCreatedAt, getDaysInRange } from '@/lib/dates'
 import { parseCurrencyValue } from '@/lib/utils'
 import { fetchAll } from '@/lib/fetchAll'
 import { EVENT_KEYS, EventKey, getEventFromUtmSource } from '@/lib/eventLabels'
@@ -38,6 +38,7 @@ export function useChartData() {
     async function load() {
       setLoading(true)
       try {
+        const { inicio, fim } = limitesDoPeriodo(dateFrom, dateTo)
         const rows = await fetchAll<{
           created_at: string
           utm_source: string | null
@@ -46,8 +47,8 @@ export function useChartData() {
           let q = supabase
             .from(TABLE)
             .select('created_at, utm_source, "($)"')
-            .gte('created_at', startOfDayUTC(dateFrom))
-            .lte('created_at', endOfDayUTC(dateTo))
+            .gte('created_at', inicio)
+            .lt('created_at', fim)
             .eq('Event', 'order_paid')
             .ilike('utm_source', '%WPP%')
 
@@ -68,7 +69,8 @@ export function useChartData() {
           }
         }
         rows.forEach((r) => {
-          const day = utcToLocalDateStr(r.created_at)
+          // Dia de Brasília da venda = dia em UTC do created_at (ver lib/dates)
+          const day = diaDoCreatedAt(r.created_at)
           if (!map[day]) {
             map[day] = {
               sales: 0,
