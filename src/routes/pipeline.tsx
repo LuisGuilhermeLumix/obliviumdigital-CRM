@@ -10,6 +10,7 @@ import { STATUS_COLORS, STATUS_LABELS, STATUS_ORDER } from "@/lib/statusLabels";
 import { useFilters } from "@/hooks/useFilters";
 import { startOfDayUTC, endOfDayUTC } from "@/lib/dates";
 import { fetchAll } from "@/lib/fetchAll";
+import { formatDataHoraBR } from "@/lib/format";
 
 export const Route = createFileRoute("/pipeline")({
   head: () => ({
@@ -31,22 +32,6 @@ interface PipelineLead {
   status: string;
   Event: string | null;
   created_at: string;
-}
-
-const dateTimeFmt = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function formatCreatedAt(iso: string): string {
-  try {
-    return dateTimeFmt.format(new Date(iso));
-  } catch {
-    return iso;
-  }
 }
 
 function PipelinePage() {
@@ -373,7 +358,7 @@ function LeadCard({ lead }: { lead: PipelineLead }) {
         {lead.number || "—"}
       </div>
       <div className="text-[10px] text-[#555]">
-        {formatCreatedAt(lead.created_at)}
+        {formatDataHoraBR(lead.created_at)}
       </div>
       <div className="flex flex-wrap gap-1.5 pt-1">
         <span

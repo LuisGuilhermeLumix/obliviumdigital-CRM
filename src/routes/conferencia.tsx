@@ -1,21 +1,24 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { DragEvent, ReactNode, useRef, useState } from "react";
-import {
-  AlertCircle,
-  AlertTriangle,
-  CalendarRange,
-  CheckCircle2,
-  Database,
-  FileSpreadsheet,
-  ListChecks,
-  ListTodo,
-  Loader2,
-  Scale,
-  Store,
-  UploadCloud,
-} from "lucide-react";
+import { DragEvent, useRef, useState } from "react";
+import { CheckCircle2, FileSpreadsheet, Loader2, UploadCloud } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
-import { MetricCard } from "@/components/MetricCard";
+import { HistoricoConferencias } from "@/components/conferencia/Historico";
+import {
+  Abas,
+  Alteracao,
+  Aviso,
+  FrontRecuperacao,
+  PainelAba,
+  ProdutoBadge,
+  Resumo,
+  SourceTxt,
+  TD,
+  TD_DATA,
+  TD_NUM,
+  TR,
+  Tabela,
+  UpsellBadge,
+} from "@/components/conferencia/ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,12 +30,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/lib/supabase";
-import { getProductColor } from "@/lib/colors";
-import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
+import { formatCurrency, formatNumber } from "@/lib/format";
 import {
   CONFERENCIA_RPC,
   ConferenciaResultado,
-  DePara,
   LinhaPayt,
   RelatorioInvalidoError,
   VendaCorrigir,
@@ -74,6 +75,8 @@ function ConferenciaPage() {
   const [sucesso, setSucesso] = useState<string | null>(null);
   // Cada upload ganha um número: resposta de um arquivo antigo é descartada.
   const pedidoAtual = useRef(0);
+  // Muda depois de aplicar: o histórico recarrega e a conferência nova aparece no topo.
+  const [historicoVersao, setHistoricoVersao] = useState(0);
 
   async function handleArquivo(file: File) {
     const pedido = ++pedidoAtual.current;
@@ -131,6 +134,8 @@ function ConferenciaPage() {
         p_aplicar: true,
       });
       if (error) throw new Error(error.message);
+      // Gravou no banco: o histórico recarrega mesmo que outro arquivo já tenha sido aberto.
+      setHistoricoVersao((v) => v + 1);
       if (pedido !== pedidoAtual.current) return;
 
       const aplicado = data as ConferenciaResultado;
@@ -182,7 +187,15 @@ function ConferenciaPage() {
 
         {etapa === "pronto" && resultado && (
           <>
-            <Resumo r={resultado} />
+            <Resumo
+              r={resultado}
+              aplicado={resultado.aplicado}
+              qtd={{
+                inserir: resultado.inserir.length,
+                corrigir: resultado.corrigir.length,
+                soCrm: resultado.so_crm.length,
+              }}
+            />
             <FrontRecuperacao r={resultado} />
             <Secoes r={resultado} aba={aba} onAba={setAba} />
             <Aplicar
@@ -194,6 +207,8 @@ function ConferenciaPage() {
             />
           </>
         )}
+
+        <HistoricoConferencias versao={historicoVersao} />
       </div>
 
       <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
@@ -325,25 +340,6 @@ function UploadArea({
 
 /* ─────────────── Estados ─────────────── */
 
-function Aviso({ tipo, children }: { tipo: "erro" | "alerta" | "sucesso"; children: ReactNode }) {
-  const estilo = {
-    erro: { cor: "#ef4444", Icone: AlertCircle },
-    alerta: { cor: "#f59e0b", Icone: AlertTriangle },
-    sucesso: { cor: "#22c55e", Icone: CheckCircle2 },
-  }[tipo];
-  const { cor, Icone } = estilo;
-  return (
-    <div
-      role={tipo === "erro" ? "alert" : "status"}
-      className="flex items-start gap-2.5 rounded-lg px-3.5 py-3 text-sm"
-      style={{ backgroundColor: cor + "14", border: `1px solid ${cor}44`, color: cor }}
-    >
-      <Icone size={16} className="mt-0.5 flex-shrink-0" />
-      <div className="min-w-0 break-words">{children}</div>
-    </div>
-  );
-}
-
 function Carregando({ texto }: { texto: string }) {
   return (
     <div className="space-y-4" role="status" aria-live="polite">
@@ -361,282 +357,40 @@ function Carregando({ texto }: { texto: string }) {
   );
 }
 
-/* ─────────────── 1. Cards de resumo ─────────────── */
-
-function Resumo({ r }: { r: ConferenciaResultado }) {
-  const valorPayt = r.payt.valor ?? 0;
-  const valorCrm = r.crm.valor ?? 0;
-  const diferenca = Math.round((valorCrm - valorPayt) * 100) / 100;
-  const difVendas = r.crm.vendas - r.payt.vendas;
-  const corDiferenca = diferenca === 0 ? "text-[#22c55e]" : "text-[#f59e0b]";
-  const aplicado = r.aplicado;
-
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <MetricCard
-        label="Período do relatório"
-        icon={CalendarRange}
-        value={
-          <span className="block text-base font-semibold leading-snug tracking-normal md:text-lg">
-            {r.periodo.inicio ?? "—"}
-            <span className="block text-xs font-normal text-[#555]">até</span>
-            {r.periodo.fim ?? "—"}
-          </span>
-        }
-      />
-      <MetricCard
-        label="Payt"
-        icon={Store}
-        variant="brand"
-        value={formatCurrency(valorPayt)}
-        subInfo={<Sub>{vendasTxt(r.payt.vendas)}</Sub>}
-      />
-      <MetricCard
-        label="CRM no período"
-        icon={Database}
-        value={formatCurrency(valorCrm)}
-        subInfo={
-          <Sub>
-            {vendasTxt(r.crm.vendas)}
-            {aplicado && " · antes de aplicar"}
-          </Sub>
-        }
-      />
-      <MetricCard
-        label="Diferença (CRM − Payt)"
-        icon={Scale}
-        value={
-          <span className={corDiferenca}>
-            {diferenca > 0 ? "+" : ""}
-            {formatCurrency(diferenca)}
-          </span>
-        }
-        subInfo={
-          <Sub>
-            {difVendas > 0 ? "+" : ""}
-            {vendasTxt(difVendas)}
-            {aplicado && " · antes de aplicar"}
-          </Sub>
-        }
-      />
-      <MetricCard
-        label="Vendas conferidas"
-        icon={ListChecks}
-        variant="success"
-        value={formatNumber(r.conferidas)}
-        subInfo={<Sub>encontradas na Payt e no CRM</Sub>}
-      />
-      <MetricCard
-        label="Pendências"
-        icon={ListTodo}
-        value={
-          <div className="grid grid-cols-3 gap-2">
-            <Pendencia n={r.inserir.length} rotulo={aplicado ? "Inseridas" : "A inserir"} />
-            <Pendencia n={r.corrigir.length} rotulo={aplicado ? "Corrigidas" : "A corrigir"} />
-            <Pendencia n={r.so_crm.length} rotulo="Só no CRM" neutro />
-          </div>
-        }
-      />
-    </div>
-  );
-}
-
-function vendasTxt(n: number): string {
-  return `${formatNumber(n)} ${Math.abs(n) === 1 ? "venda" : "vendas"}`;
-}
-
-function Sub({ children }: { children: ReactNode }) {
-  return <span className="text-[13px] text-[#999]">{children}</span>;
-}
-
-function Pendencia({ n, rotulo, neutro }: { n: number; rotulo: string; neutro?: boolean }) {
-  const cor = n === 0 ? "text-[#555]" : neutro ? "text-white" : "text-[#80d7f8]";
-  return (
-    <div className="min-w-0">
-      <div className={cor}>{formatNumber(n)}</div>
-      <div className="mt-1 text-[11px] font-medium leading-tight tracking-normal text-[#777]">
-        {rotulo}
-      </div>
-    </div>
-  );
-}
-
-/* ─────────────── Tabelas (base) ─────────────── */
-
-function Tabela({
-  colunas,
-  minWidth,
-  children,
-}: {
-  colunas: { titulo: string; direita?: boolean }[];
-  minWidth: number;
-  children: ReactNode;
-}) {
-  return (
-    // Rolagem horizontal no celular: as células não quebram nem cortam o texto.
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" style={{ minWidth }}>
-        <thead>
-          <tr className="bg-[#0a0a0a]">
-            {colunas.map((c) => (
-              <th
-                key={c.titulo}
-                className={[
-                  "whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#555]",
-                  c.direita ? "text-right" : "text-left",
-                ].join(" ")}
-              >
-                {c.titulo}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
-const TR = "border-b border-[#0f0f0f] hover:bg-white/[0.015] transition-colors";
-const TD = "px-4 py-3.5 whitespace-nowrap";
-const TD_DATA = `${TD} text-xs text-[#888] tabular-nums`;
-const TD_NUM = `${TD} text-right tabular-nums`;
-
-function ProdutoBadge({ produto }: { produto: string | null }) {
-  if (!produto) return <span className="text-xs text-[#555]">—</span>;
-  const cor = getProductColor(produto);
-  return (
-    <span
-      className="inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium"
-      style={{ backgroundColor: cor.bg, color: cor.text }}
-    >
-      {produto}
-    </span>
-  );
-}
-
-function UpsellBadge() {
-  return (
-    <span className="inline-flex items-center whitespace-nowrap rounded-md border border-[#e65ff5]/30 bg-[#e65ff5]/15 px-2 py-0.5 text-[11px] font-medium text-[#e65ff5]">
-      Upsell
-    </span>
-  );
-}
-
-function SourceTxt({ source }: { source: string | null }) {
-  return <span className="font-mono text-xs text-[#aaa]">{source || "—"}</span>;
-}
-
-/* ─────────────── 2. Front x Recuperação ─────────────── */
-
-function FrontRecuperacao({ r }: { r: ConferenciaResultado }) {
-  const soWpp = r.relatorio_so_wpp === true;
-  const pct = (v: number | null) => (soWpp || v === null ? "—" : formatPercent(v, 2));
-
-  return (
-    <section className="surface-panel p-4 md:p-6">
-      <h2 className="mb-4 text-sm font-semibold text-white">Front x Recuperação</h2>
-
-      {soWpp && (
-        <div className="mb-4">
-          <Aviso tipo="alerta">
-            Relatório só com vendas WPP: o % sobre o front não pode ser calculado
-          </Aviso>
-        </div>
-      )}
-
-      <Tabela
-        minWidth={480}
-        colunas={[
-          { titulo: "Source" },
-          { titulo: "Vendas", direita: true },
-          { titulo: "Valor", direita: true },
-          { titulo: "% sobre o front", direita: true },
-        ]}
-      >
-        {r.grupos.map((g) => (
-          <tr key={g.grupo} className={TR}>
-            <td className={`${TD} font-medium text-[#ddd]`}>{g.grupo}</td>
-            <td className={`${TD_NUM} text-[#aaa]`}>{formatNumber(g.vendas)}</td>
-            <td className={`${TD_NUM} text-white`}>{formatCurrency(g.valor ?? 0)}</td>
-            <td className={`${TD_NUM} text-[#aaa]`}>{pct(g.pct_front)}</td>
-          </tr>
-        ))}
-        <tr className="border-t border-[rgba(128,215,248,0.25)] bg-[rgba(128,215,248,0.06)]">
-          <td className={`${TD} font-semibold text-[#80d7f8]`}>Recuperação total</td>
-          <td className={`${TD_NUM} font-semibold text-white`}>
-            {formatNumber(r.recuperacao.vendas)}
-          </td>
-          <td className={`${TD_NUM} font-semibold text-white`}>
-            {formatCurrency(r.recuperacao.valor ?? 0)}
-          </td>
-          <td className={`${TD_NUM} font-semibold text-[#80d7f8]`}>
-            {pct(r.recuperacao.pct_front)}
-          </td>
-        </tr>
-      </Tabela>
-    </section>
-  );
-}
-
 /* ─────────────── 3. Seções (abas) ─────────────── */
 
 function Secoes({ r, aba, onAba }: { r: ConferenciaResultado; aba: Aba; onAba: (a: Aba) => void }) {
-  const abas: { id: Aba; titulo: string; total: number }[] = [
-    {
-      id: "inserir",
-      titulo: r.aplicado ? "Vendas inseridas" : "Vendas a inserir",
-      total: r.inserir.length,
-    },
-    {
-      id: "corrigir",
-      titulo: r.aplicado ? "Vendas corrigidas" : "Vendas a corrigir",
-      total: r.corrigir.length,
-    },
-    { id: "so_crm", titulo: "Só no CRM", total: r.so_crm.length },
-  ];
-  const vazia = abas.find((a) => a.id === aba)?.total === 0;
+  const totais: Record<Aba, number> = {
+    inserir: r.inserir.length,
+    corrigir: r.corrigir.length,
+    so_crm: r.so_crm.length,
+  };
 
   return (
     <section className="surface-panel p-4 md:p-6">
-      <div
-        role="tablist"
-        aria-label="Resultado da conferência"
-        className="mb-4 flex flex-wrap gap-2"
-      >
-        {abas.map((a) => {
-          const ativa = a.id === aba;
-          return (
-            <button
-              key={a.id}
-              type="button"
-              role="tab"
-              id={`aba-${a.id}`}
-              aria-selected={ativa}
-              aria-controls="painel-conferencia"
-              onClick={() => onAba(a.id)}
-              className={[
-                "flex h-9 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors duration-150",
-                ativa
-                  ? "border-[#80d7f8] bg-[rgba(128,215,248,0.12)] text-[#80d7f8]"
-                  : "border-[#222] bg-[#111] text-[#777] hover:border-[#2a2a2a] hover:text-[#ccc]",
-              ].join(" ")}
-            >
-              {a.titulo}
-              <span
-                className={[
-                  "rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
-                  ativa ? "bg-[rgba(128,215,248,0.18)]" : "bg-white/[0.06] text-[#999]",
-                ].join(" ")}
-              >
-                {formatNumber(a.total)}
-              </span>
-            </button>
-          );
-        })}
+      <div className="mb-4">
+        <Abas
+          prefixo="previa"
+          rotulo="Resultado da conferência"
+          ativa={aba}
+          onChange={onAba}
+          abas={[
+            {
+              id: "inserir",
+              titulo: r.aplicado ? "Vendas inseridas" : "Vendas a inserir",
+              total: totais.inserir,
+            },
+            {
+              id: "corrigir",
+              titulo: r.aplicado ? "Vendas corrigidas" : "Vendas a corrigir",
+              total: totais.corrigir,
+            },
+            { id: "so_crm", titulo: "Só no CRM", total: totais.so_crm },
+          ]}
+        />
       </div>
 
-      <div role="tabpanel" id="painel-conferencia" aria-labelledby={`aba-${aba}`}>
+      <PainelAba prefixo="previa" aba={aba}>
         {aba === "so_crm" && (
           <p className="mb-4 text-sm leading-relaxed text-[#888]">
             Vendas que estão no CRM mas não aparecem no relatório (reembolso, cancelamento ou
@@ -644,7 +398,7 @@ function Secoes({ r, aba, onAba }: { r: ConferenciaResultado; aba: Aba; onAba: (
           </p>
         )}
 
-        {vazia ? (
+        {totais[aba] === 0 ? (
           <div className="py-10 text-center text-sm text-[#555]">Nada a fazer aqui</div>
         ) : aba === "inserir" ? (
           <TabelaInserir itens={r.inserir} />
@@ -653,7 +407,7 @@ function Secoes({ r, aba, onAba }: { r: ConferenciaResultado; aba: Aba; onAba: (
         ) : (
           <TabelaSoCrm itens={r.so_crm} />
         )}
-      </div>
+      </PainelAba>
     </section>
   );
 }
@@ -735,26 +489,6 @@ function TabelaCorrigir({ itens }: { itens: VendaCorrigir[] }) {
         </tr>
       ))}
     </Tabela>
-  );
-}
-
-function Alteracao<T>({
-  rotulo,
-  campo,
-  fmt,
-}: {
-  rotulo: string;
-  campo: DePara<T>;
-  fmt: (v: T) => string;
-}) {
-  const txt = (v: T | null) => (v === null || v === undefined ? "—" : fmt(v));
-  return (
-    <div className="text-xs">
-      <span className="text-[#666]">{rotulo}: </span>
-      <span className="text-[#888]">{txt(campo.de)}</span>
-      <span className="text-[#80d7f8]">{" → "}</span>
-      <span className="font-medium text-white">{txt(campo.para)}</span>
-    </div>
   );
 }
 

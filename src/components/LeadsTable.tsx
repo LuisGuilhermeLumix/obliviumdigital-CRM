@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Inbox, Search } from "lucide-react";
 import { useFilters } from "@/hooks/useFilters";
 import { useLeads, LeadRow } from "@/hooks/useLeads";
-import { formatCurrency, formatDateLong, formatNumber } from "@/lib/format";
+import { formatCurrency, formatDataHoraBR, formatNumber } from "@/lib/format";
 import { getProductColor } from "@/lib/colors";
 import {
   CanalRow,
@@ -114,7 +114,7 @@ export function LeadsTable() {
                 <span>· {formatNumber(lead.amount)} Frascos</span>
               </div>
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] text-[#555]">{formatDateLong(lead.date)}</span>
+                <span className="text-[11px] text-[#555]">{formatDataHoraBR(lead.date)}</span>
                 <span className="text-[13px] font-semibold text-white">
                   {formatCurrency(lead.recoveredValue)}
                 </span>
@@ -149,7 +149,7 @@ function LeadRowItem({ lead }: { lead: LeadRow }) {
   return (
     <tr className="border-b border-[#0f0f0f] hover:bg-white/[0.015] transition-colors">
       <td className="px-4 py-3.5 text-[#888] text-xs whitespace-nowrap">
-        {formatDateLong(lead.date)}
+        {formatDataHoraBR(lead.date)}
       </td>
       <td className="px-4 py-3.5 text-[#ddd]">{lead.name}</td>
       <td className="px-4 py-3.5 text-[#aaa] font-mono text-xs">{lead.number}</td>

@@ -172,3 +172,70 @@ export interface ConferenciaResultado {
   /** Só vem quando a conferência foi aplicada. */
   conferencia_id?: number;
 }
+
+/* ─────────────── Histórico de conferências ─────────────── */
+
+export const HISTORICO_RPC = "obliviumdigital_conferencia_historico";
+export const DETALHE_RPC = "obliviumdigital_conferencia_detalhe";
+
+/** Parte da prévia que também fica guardada no histórico (cards e Front x Recuperação). */
+export type ResumoConferencia = Pick<
+  ConferenciaResultado,
+  "periodo" | "relatorio_so_wpp" | "payt" | "crm" | "conferidas" | "grupos" | "recuperacao"
+>;
+
+export interface ConferenciaHistoricoItem {
+  id: number;
+  /** Horário de Brasília, já formatado pela função. */
+  aplicada_em: string;
+  usuario: string | null;
+  periodo_inicio: string | null;
+  periodo_fim: string | null;
+  payt: Totais | null;
+  qtd_inserir: number | null;
+  qtd_corrigir: number | null;
+  qtd_so_crm: number | null;
+}
+
+export interface VendaInserida {
+  crm_id: number;
+  codigo: string | null;
+  data: string | null;
+  nome: string | null;
+  telefone: string | null;
+  produto: string | null;
+  /** Texto do CRM, ex.: "5 Frascos". */
+  frascos: string | null;
+  /** Texto do CRM, ex.: "R$399,93". */
+  valor: string | null;
+  source: string | null;
+  upsell: boolean;
+}
+
+export interface VendaCorrigida {
+  crm_id: number;
+  codigo: string | null;
+  data: string | null;
+  nome: string | null;
+  produto: string | null;
+  campos: {
+    horario?: DePara<string>;
+    /** Texto do CRM, ex.: "R$178,22". */
+    valor?: DePara<string>;
+    source?: DePara<string>;
+    upsell?: DePara<boolean>;
+  };
+}
+
+export interface ConferenciaDetalhe {
+  id: number;
+  aplicada_em: string;
+  usuario: string | null;
+  resumo: ResumoConferencia & {
+    qtd_inserir?: number;
+    qtd_corrigir?: number;
+    qtd_so_crm?: number;
+  };
+  inseridas: VendaInserida[];
+  corrigidas: VendaCorrigida[];
+}
